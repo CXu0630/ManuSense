@@ -1,4 +1,4 @@
-# Autodesk Manufacturing
+# ManuSense
 
 A prototype pre-manufacturing design-for-manufacturability (DFM) agent. It takes a designer's CadQuery part and preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting the designer's intent.
 
