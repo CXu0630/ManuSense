@@ -12,6 +12,10 @@ A prototype pre-manufacturing design-for-manufacturability (DFM) agent. It takes
 - **Shop profiles** and machine and tool presets with auto-selection ([`docs/shop-profile.md`](docs/shop-profile.md)).
 - **Tested** with AI-persona usability rounds, not yet with real users ([`usability/`](usability/README.md)). Planned work is in [`docs/system-proposal.md`](docs/system-proposal.md#next-steps-plan).
 
+![ManuSense: a part checked against a shop, with flagged faces, issue cards and the shop's price](manusense-gui/screenshots/05-check.jpg)
+
+A walkthrough with screenshots of each step is in [`manusense-gui/README.md`](manusense-gui/README.md#walkthrough).
+
 ## What it does
 
 - **Input:** a CadQuery script (or a STEP, IGES or mesh file, converted to CadQuery first) and the designer's intent (labels on the geometry; function, quantity, material, maximum size, priorities), plus a shop profile (machines, tools, limits, rates) and the machinist's verdict and note on each flag.

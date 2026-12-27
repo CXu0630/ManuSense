@@ -10,7 +10,58 @@ web/        React app (Vite + React + react-three-fiber)    ← the UI
 app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
 app/backend/  geometry, topology (picking + re-matching), intent rules, analyzer (`stub.py`), checks (team validator, `checks.py`), whole-part checks (`sanity.py`), cost (team cost model, shop quote), file conversion (`convert.py`), shop, samples
 app/app.py  old Gradio prototype (kept as a fallback, see below)
+screenshots/  the walkthrough's screenshots; take.py retakes them
 ```
+
+## Walkthrough
+
+Screenshots of the demo motor mount (`usability/demo/`, rev A with three common mistakes) and the three-setup bracket, retaken with `python screenshots/take.py` (no paid calls, so the AI steps are described, not shown).
+
+**Start.** Pick a role; the top bar switches between Designer and Machinist at any time, on the same part.
+
+![Start screen: designer or machinist](screenshots/01-start.jpg)
+
+**1. Part & intent.** Paste CadQuery code, open a file or pick a sample, and click the model to select faces, edges or points. Each label says what must hold, how strict it is (Locked, ± Tolerance, Prefer, Free) and why. *Measurable* options are ones the checker could measure after a change; *note only* ones are text for the machinist and the agent. Here the motor pocket's floor is selected, with its Locked label shown above the form.
+
+![Step 1: code, clickable model, design-intent labels](screenshots/03-intent.jpg)
+
+The **Whole part** tab holds the brief: purpose, mating parts, quantity, material, maximum size and ranked priorities.
+
+![Step 1, Whole part: the part brief](screenshots/04-brief.jpg)
+
+**Import settings** brings a brief, labels and shop from an earlier revision or a colleague. Labels are matched by geometric fingerprint and listed with how they matched (exact, resized, moved, no match); moved ones are off by default.
+
+![Import settings: 15 labels, each matched to a face](screenshots/02-import-settings.jpg)
+
+**2. Check & fix.** *Check part* builds the code, runs the validator against the shop and prices the part. Flagged faces are coloured by severity. Above the cards, a plain verdict (here *Not ready: 2 must-fix, 2 recommended*); each card gives the reason, the rule (must or recommended), yours vs the shop's limit, where, and for ratio rules the target in mm ("To pass this rule: …"). The metric strip shows the quote per piece at the brief's quantity, open issues, clamps and the AI cost so far. The line at the top says the cards are automatic checks: the AI buttons appear once the validator agent has reviewed this version.
+
+![Step 2: verdict, issue cards, flagged faces and price](screenshots/05-check.jpg)
+
+**Price.** *Breakdown* opens the shop quote: programming and setup per job, machining, loading, deburring and material per piece, the tools assumed, and what the price leaves out.
+
+![The shop quote's breakdown](screenshots/06-price-breakdown.jpg)
+
+**AI review and fix** (needs an AI key under *API keys*). *Review with the validator agent* settles the judgment calls; then each card gets *Ask the agent to fix this*, plus *Fix all*. The designer agent edits the code; the status line gives its reasons, trade-offs and the run's tokens and cost, and the change comes with a diff and Undo. Screenshots from usability round 3 (before the later fixes): [reviewed](../usability/round3/maya/07_reviewed.jpg), [after a fix](../usability/round3/maya/08_after_fix.jpg), [diff and moved labels](../usability/round3/maya/09_diff_and_moved_labels.jpg).
+
+**Machinist.** The machinist sets what the part is checked against: the *Custom* form (machine, travel, limits, tools, drill sizes, rates), a shared profile from `shops/`, or *Auto-select*. They see the same part with the designer's labels, and every flag with its measurement and rule.
+
+![Machinist: shop profile, incoming part, flags to review](screenshots/07-machinist.jpg)
+
+Each flag gets a call (Confirm the flag, We can handle it, OK if they change…, Needs discussion) and a note:
+
+![A machinist's call and note on one flag](screenshots/08-machinist-verdict.jpg)
+
+The designer sees the call and the note on the same card:
+
+![The designer's card with the machinist's reply](screenshots/09-designer-sees-reply.jpg)
+
+**Before / after.** A new revision pasted over the code (answered "yes, a new revision") keeps the labels and rev A, so the panel compares price, open issues and clamps, and lists what was fixed. Rev B of the motor mount fixes all four issues and is $1.25 cheaper each.
+
+![Before/after: rev A vs rev B](screenshots/10-before-after.jpg)
+
+**Ghosted view.** Every model viewer has a *Ghosted* toggle that makes faces translucent and draws every edge, so flagged features inside the part show. The bracket is cut from the top, one end and one side, so it needs 3 clamps against the plate's 1; each clamp adds setup per job and loading per piece to the quote.
+
+![Ghosted view of the three-setup bracket](screenshots/11-ghosted.jpg)
 
 ## Run it
 
