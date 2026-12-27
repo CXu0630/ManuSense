@@ -1,9 +1,10 @@
-"""Write the demo's importable settings ("Import settings…" in the GUI, step 1) from motor_mount_rev_a.py.
+"""Write the demos' importable settings ("Import settings…" in the GUI, step 1) from motor_mount_rev_a.py and bracket.py.
 
     cd manusense-gui/app && ../.venv/bin/python ../../usability/demo/make_settings.py
 
 Labels carry the faces' geometric fingerprints, so re-run this after changing the part. Writes, next to this file:
   motor_mount-settings.json   brief, design-intent labels and the job-shop setup
+  bracket-settings.json       the same for the three-setup bracket
   shop-job-shop.json          the job shop only (Custom form: travel, a min-wall limit, rates, stock prices)
   shop-techspark.json         the shared CMU TechSpark profile, with the same rates
 """
@@ -16,7 +17,11 @@ sys.path.insert(0, str(HERE.parents[1] / "manusense-gui" / "app"))
 from backend import geometry, topology  # noqa: E402
 from backend.shop import new_shop      # noqa: E402
 
-faces = topology.mesh_payload(geometry.run_cadquery((HERE / "motor_mount_rev_a.py").read_text()))["faces"]
+def load(name: str) -> list[dict]:
+    return topology.mesh_payload(geometry.run_cadquery((HERE / name).read_text()))["faces"]
+
+
+faces = load("motor_mount_rev_a.py")
 
 
 def pick(test) -> list[dict]:
@@ -25,7 +30,8 @@ def pick(test) -> list[dict]:
     return out
 
 
-cyl = lambda r: lambda fp: fp["kind"] == "CYLINDER" and abs(fp["radius"] - r) < 1e-3
+cyl = lambda r, axis=None: lambda fp: (fp["kind"] == "CYLINDER" and abs(fp["radius"] - r) < 1e-3
+                                       and (axis is None or [abs(a) for a in fp["axis"]] == axis))
 plane = lambda n, z: lambda fp: fp["kind"] == "PLANE" and fp["normal"] == n and abs(fp["center"][2] - z) < 1e-3
 
 
@@ -42,8 +48,15 @@ intents = (
     + labels(cyl(2.75), "position_fixed", "prefer", "Frame rail holes; the rail can be re-drilled if the shop needs margin.")
     + labels(cyl(1.0), "position_fixed", "locked", "The position-sensor pin lines up with the encoder target.")
 )
-for k, it in enumerate(intents, 1):
-    it["id"], it["match"] = f"I{k:02d}", "same"
+
+
+def number(intents):
+    for k, it in enumerate(intents, 1):
+        it["id"], it["match"] = f"I{k:02d}", "same"
+    return intents
+
+
+number(intents)
 
 brief = {"purpose": "Holds a NEMA 17 stepper on the robot arm's base; four corner bolts fix it to the frame rail.",
          "mates": "NEMA 17 motor (4× M3 on a 31 mm square), frame rail (4× M5), sensor pin",
@@ -58,11 +71,30 @@ job_shop = {**new_shop(), "profile": None, "name": "Demo job shop", "machine": "
 techspark = {**new_shop(), "profile": "cmu-techspark", "name": "CMU TechSpark", "machine": "techspark-haas-vf2", **rates}
 
 
-def write(name, **body):
-    (HERE / name).write_text(json.dumps({"schema": "manusense-settings/1", "part": "Motor mount plate", **body}, indent=1) + "\n")
+def write(name, part="Motor mount plate", **body):
+    (HERE / name).write_text(json.dumps({"schema": "manusense-settings/1", "part": part, **body}, indent=1) + "\n")
     print(name, {k: len(v) if isinstance(v, list) else "yes" for k, v in body.items()})
 
 
 write("motor_mount-settings.json", brief=brief, intents=intents, shop=job_shop)
 write("shop-job-shop.json", shop=job_shop)
 write("shop-techspark.json", shop=techspark)
+
+# Bracket: 120 x 80 x 30 block, cut from the top, the +x end and the -y side (three setups).
+faces = load("bracket.py")
+side_hole = lambda fp: cyl(5.0, [0.0, 1.0, 0.0])(fp)
+bracket_intents = number(
+    labels(plane([0, 0, -1], -15), "position_fixed", "locked", "Datum: the bracket sits on the machine base here.")
+    + labels(cyl(4.25), "position_fixed", "locked", "Bolt pattern matches the base: 100 x 60 mm.")
+    + labels(cyl(4.25), "diameter_fixed", "locked", "Clearance for the M8 bolts.", {"fit": "Clearance"})
+    + labels(side_hole, "diameter_fixed", "locked", "Tapped M10 on the drawing: the sensor arm bolts on here.", {"fit": "Threaded"})
+    + labels(side_hole, "position_fixed", "prefer", "Can move if the shop needs wall margin; the sensor arm has slotted holes.")
+    + labels(lambda fp: fp["kind"] == "PLANE" and abs(fp["center"][0] - 56) < 1e-3 and abs(fp["normal"][2]) == 1,
+             "size_fixed", "prefer", "Cable slot: 10 mm wide fits the harness; a little wider is fine.")
+    + labels(plane([0, 0, 1], 3), "position_fixed", "free", "Weight-saving pocket: depth and shape are free to change.")
+)
+bracket_brief = {"purpose": "Mounting bracket: four M8 bolts fix it to the machine base; a sensor arm bolts to its side.",
+                 "mates": "Machine base (4x M8 on 100 x 60 mm), sensor arm (2x M10 in the side), cable harness through the end slot",
+                 "quantity": 10, "material": "Aluminum 6061", "materialLocked": False, "envelope": [120, 80, 30],
+                 "priorities": ["Cost", "Strength", "Lead time", "Weight", "Appearance"]}
+write("bracket-settings.json", part="Bracket", brief=bracket_brief, intents=bracket_intents, shop=job_shop)
