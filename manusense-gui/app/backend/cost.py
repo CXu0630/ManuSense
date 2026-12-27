@@ -114,7 +114,7 @@ def unit_cost(part, material: str, quantity: int = 1, shop_form: dict | None = N
 
 
 def summary_fields(res: dict) -> dict:
-    """Map a unit_cost() result onto the UI summary (docs/frontend-requests.md §2)."""
+    """Map a unit_cost() result onto the UI summary."""
     if not res["ok"]:
         return {"est_cost_usd": None, "cycle_min": None, "clamps": None, "tools": [], "cost": None, "quote": None}
     q = res["quote"]

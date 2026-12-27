@@ -91,7 +91,7 @@ Paths are relative to `validator/`, as with `cnc-dfm`. Exit codes: 0 request wri
 - A code edit is a whole file, not a patch, so there is nothing to mis-apply; show it to people with `CodeEdit.diff()`.
 - `evaluate_candidate` runs only the deterministic validator steps. Items the validator's agent review would settle stay `review` and go to the user, so its verdict can be stricter than the real next iteration's.
 - Issue ids include the location snapped to 1 mm. A fix that moves a feature can show the same issue as resolved plus NEW.
-- The cost model doesn't price DFM effort (corner radii, wall thickness, reach), so `estimate_cost` ranks alternatives only by volume and handling.
+- `estimate_cost` uses the cost model's FabriCAD-convention price, which doesn't price DFM effort (corner radii, wall thickness, reach), so it ranks alternatives only by volume and handling. The shop quote the GUI shows does price corner finishing passes ([`cost-model.md`](cost-model.md#shop-quote)), so the two can disagree on a corner fix.
 - With `--proposer openai`, requests are stored by OpenAI (`store=True`) so each turn can chain on the previous one; check that this fits your data policy before sending parts that aren't yours to share.
 - `--effort` values differ by provider: OpenAI models accept a subset (e.g. `low`, `medium`, `high`); an unsupported value returns an API error.
 - On Windows, set `PYTHONUTF8=1` before `cnc-dfm --help`; its help text has characters cp1252 can't print.

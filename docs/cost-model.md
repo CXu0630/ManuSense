@@ -2,8 +2,8 @@
 
 Code in `cost-model/`. It has two routes from a CadQuery part to its machining operations (features, setups/clamps, cutting time) and price, for 3-axis milling and drilling:
 
-- **Rule estimator** (`estimate.py`): geometry rules plus the pricing formulas below. Validated on FabriCAD, and the baseline the model has to beat.
-- **Trained model** (`model.py`, `train.py`): a B-rep encoder that learns per-face embeddings, with feature-recognition and count heads. It trains on FabriCAD graphs, locally or on Modal. So far only the 30 preview samples are available; see [Training](#training).
+- **Rule estimator** (`estimate.py`): geometry rules plus the pricing formulas below. Validated on FabriCAD, the baseline the model has to beat, and the route the GUI uses (with the [shop quote](#shop-quote)).
+- **Trained model** (`model.py`, `train.py`): a B-rep encoder that learns per-face embeddings, with feature-recognition and count heads. It trains on graphs in FabriCAD's format, locally or on Modal. FabriCAD's 30 preview samples are too few to train on, so the current checkpoint (`synth-v5-3k`) is trained on synthetic parts ([`synthetic-data.md`](synthetic-data.md)) and tested on the preview. It transfers (87% face type, 91% direction) but doesn't beat the rule estimator on counts or price.
 
 ## Data
 
@@ -212,7 +212,7 @@ modal volume get cost-model-data runs/NAME cost-model/runs/
 
 It shares the workspace's $30/month budget with the conversion service. Preview preprocessing takes about 30 s. On the GPU an epoch takes about 0.08 s, so 800 epochs on the preview is a minute or two.
 
-### Results on the preview (not a benchmark)
+### Results trained on the preview alone (not a benchmark)
 
 - **Overfitting all 36 graphs (400 epochs):** face type 94%, direction 94%, same-feature F1 1.00, median price error 1%. The pipeline learns.
 - **Held-out, not welded (3 seeds, 3–6 validation samples, 21–24 training graphs, 800 epochs):**
@@ -220,7 +220,7 @@ It shares the workspace's $30/month budget with the conversion service. Preview 
   - exact feature and clamp counts mostly 25–80%;
   - median price error 0–16%.
 
-  The rule baseline does better on the same splits (median price error 0%, worst 8%). With 21–24 training graphs that's expected. The 1k-detailed release (about 1,000 parts) is the first real test.
+  The rule baseline does better on the same splits (median price error 0%, worst 8%). With 21–24 training graphs that's expected, which is why training moved to synthetic parts ([`synthetic-data.md`](synthetic-data.md#results)). The 1k-detailed release (about 1,000 parts) would be the first real test.
 
 ## How FabriCAD prices a step
 
