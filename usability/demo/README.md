@@ -1,4 +1,6 @@
-# Demo part: motor mount plate
+# Demo parts
+
+## Motor mount plate (one setup)
 
 `motor_mount_rev_a.py` has three common mistakes, each a parameter at the top. `motor_mount_rev_b.py` fixes them. Aluminium, default shop. Checked on pcw-zephyr @ 990f5ed.
 
@@ -12,7 +14,7 @@ Rev A: 4 cards, 2 high (the R0.5 corners are also tighter than the shop's smalle
 
 Avoid in the demo: side holes (garbled H-10.1 "absence out of range" card), and pasting without Build (checks the previous part).
 
-## Settings to import
+### Settings to import
 
 Step 1, Design intent → **Import settings…** (made by `make_settings.py`; re-run it after changing the part):
 
@@ -26,3 +28,24 @@ On rev A all 15 labels match exactly. On rev B the motor holes and pocket floor 
 
 Suggested flow: load rev A, import `motor_mount-settings.json`, Check part (Not ready: 2 must-fix, 2 recommended; $20.03 each for 25, rev B $18.78). Paste rev B and answer OK to "a new revision of …?" (it keeps the labels and rev A), Build, Check part (Ready, and Before/After lists what was fixed). Or paste it as a new part and import the settings again to show the label matching: 11 of 15 carry over, the 4 moved frame bolts are named as left behind. To compare a real shop's tools, import `shop-techspark.json` the same way, then open the Machinist view.
 
+
+## Bracket (three setups)
+
+`bracket.py` (a copy of `cost-model/examples/bracket.py`) shows what setups cost: a 120 × 80 × 30 block cut from the top (pocket, four counterbored M8 holes), the +x end (cable slot) and the −y side (two M10 holes), so 3 setups. Default shop, aluminium: 3 cards, all real:
+
+| Card | Where |
+| --- | --- |
+| Internal corners too sharp, HIGH (4 places) | the pocket's corners |
+| Hole: material to wall 0.75 mm < 1 mm, HIGH (4 places) | each side M10 hole against the counterbore above it |
+| Flat blind-hole bottom, MEDIUM (2 places) | the side M10 holes |
+
+Quote with the job shop: $33.65 each for 10 ($114.58 one-off); setup is $48.75 per order against $16.25 for the one-setup plate.
+
+`bracket-settings.json` (from `make_settings.py`): brief (machine-base bracket with a sensor arm, qty 10, aluminium, cost then strength), the job shop, and 16 labels, all matching on import:
+- bottom face: Position fixed, Locked (datum);
+- the four M8 holes: Position and Diameter fixed, Locked (bolt pattern 100 × 60, clearance);
+- the two side holes: Diameter fixed, Locked (tapped M10), Position fixed, Prefer;
+- the cable slot's sides: Size fixed, Prefer;
+- the pocket floor: Free.
+
+The wall card sits between a Locked hole and a Prefer one, so a fix should move the side holes, not the bolt pattern. The part has no named parameters, so a fix edits the numbers in the code and the cards show no parameter conflicts.

@@ -1,10 +1,21 @@
 # Pre-manufacturing DFM agent: system proposal
 
-Nov 15, 2026 · Chloe Xu
+Nov 15, 2026 · Chloe Xu · status updated Dec 27, 2026
 
 We are building a prototype agent that takes a designer's CadQuery part and stated preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting what the designer cares about. Deterministic tools measure and verify; the LLM interprets and proposes.
 
-**Status:** plan. Built so far: step 0, the mesh/B-rep → CadQuery conversion service ([`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md)), and the DFM validator ([`validator.md`](validator.md)), which implements steps 2 and 3 against the full CNC milling ruleset and the re-check of step 6. The cost model's rule estimator and training pipeline are built ([`cost-model.md`](cost-model.md); see "Cost estimate" below). Steps 1, 4 (machinist notes and quirks), 5 and 7 are not implemented.
+**Status:** the loop runs end to end in the GUI ([`manusense-gui/README.md`](../manusense-gui/README.md)) and on the command line. Each step's state is below; what isn't built is marked **Plan**.
+
+| Step | State | Where |
+| --- | --- | --- |
+| 0. Convert to CadQuery | Built: hosted service, deviation report | [`cadena-cadquery-conversion.md`](cadena-cadquery-conversion.md) |
+| 1. Interpret preferences | Built as structured input instead of an LLM: design-intent labels on faces, edges and points (property, strictness, reason) and a whole-part brief, re-attached by geometric fingerprint after every rebuild | GUI, `backend/intent.py`, `backend/topology.py` |
+| 2–3. Geometry, features, checks | Built: the full CNC milling ruleset (93 statements), against a shop profile or an auto-selected machine and tool set, with an optional LLM review | [`validator.md`](validator.md), [`shop-profile.md`](shop-profile.md) |
+| 4. Workflow feedback | Built in part: check results, the validator's review, and the machinist's verdict and note on each flag. **Plan:** shop quirks tagged to failure modes | GUI Machinist screen |
+| 5. Propose modification | Built: the designer agent (OpenAI or Claude) edits parameters or code, with reasons and trade-offs | [`designer.md`](designer.md) |
+| 6. Verify | Built in part: the designer's guard and a rebuild before the change is shown, and a full re-check after it; on the command line, locked critical features are re-bound and a regression is blocking. **Plan:** in the GUI, labels are notes to the agent only, and a fix that moves a Locked face is reported, not blocked | `designer/guard.py`, [`validator.md`](validator.md#iteration-loop) |
+| 7. Designer review | Built: diff with Undo, Before/After against rev A, machinist hand-off by JSON export. **Plan:** write machinist overrides back to the shop profile | GUI |
+| Cost estimate | Built: rule estimator and shop quote (used by the GUI), trained B-rep model (optional) | [`cost-model.md`](cost-model.md) |
 
 ## Goal
 
@@ -82,9 +93,9 @@ A STEP, IGES or mesh file is sent to the conversion web API ([`docs/cadena-cadqu
 - **Checks still run on the converted geometry,** but frozen features are confirmed against the original input, not the reconstruction.
 - **Proposals are edits to the converted program.** The designer applies them to their own CAD model; the converted script is a working copy, not a replacement.
 
-### 1. Interpret preferences (LLM)
+### 1. Interpret preferences
 
-Turns the designer's free text into structured intent, grounded in the actual geometry (it may reference features found in step 2):
+Built differently from this design: the designer states intent directly as labels on the geometry instead of free text an LLM interprets (see Status). The design was to turn free text into structured intent, grounded in the actual geometry (it may reference features found in step 2):
 
 - **Frozen:** features and dimensions that must not change (mating faces, bores, critical tolerances).
 - **Flexible:** what may change and within what limits.
@@ -98,7 +109,7 @@ Executes the CadQuery script and extracts features (pockets, holes, walls, inter
 
 ### 3. Run manufacturability checks (deterministic)
 
-Each check compares measured geometry with the shop profile and returns pass or fail with the measured value, the limit, and the location. v1 checks:
+Each check compares measured geometry with the shop profile and returns pass or fail with the measured value, the limit, and the location. The validator implements the whole ruleset ([`coverage.md`](coverage.md)); the five checks first planned were:
 
 | Check | Fails when |
 | --- | --- |
@@ -108,7 +119,7 @@ Each check compares measured geometry with the shop profile and returns pass or 
 | Hole sizes | Diameter not producible with the shop's drills or reamers |
 | Tolerance vs capability | Stated tolerance tighter than the shop can hold |
 
-Full tool-access analysis is deferred; it needs collision-level reasoning close to toolpath planning.
+Full tool-access analysis is not built; it needs collision-level reasoning close to toolpath planning.
 
 ### 4. Assemble workflow feedback (deterministic)
 
@@ -136,21 +147,20 @@ The designer sees the diff, before and after renders, the reasoning and the alte
 
 ## Scope
 
-**v1 (prototype):** CadQuery input, plus STEP, IGES and mesh files through the conversion API (step 0); 3-axis milling, with turning only as a mill-or-turn decision; metal parts; one shop profile at a time; the five checks above; machinist notes as free text; a simple UI or notebook showing diff, renders and reasoning.
+**Built:** CadQuery input, plus STEP, IGES and mesh files through the conversion API (step 0); 3-, 3+2- and 5-axis milling (turned parts are flagged, not priced); metals and plastics in the ruleset; one shop profile at a time; the full milling ruleset; machinist verdicts and notes per flag; a web GUI for both roles.
 
-**Later:** full tool access; multi-shop comparison; automated quirk write-back; a Fusion add-in.
+**Later (plan):** full tool access; multi-shop comparison; automated quirk write-back; a CAD add-in.
 
 **Out of scope:** toolpath generation, additive processes.
 
-## Cost estimate (plan, not built)
+## Cost estimate
 
-The goal is to price a part from predicted operation counts, so that a proposal can state its cost change. The analysis so far is in [`cost-model.md`](cost-model.md).
+A part is priced from its predicted operations, so a proposal can state its cost change ([`cost-model.md`](cost-model.md)):
 
-1. Compute exactly from the B-rep: removed volume.
-2. Predict per subtractive step: clamps (setups), feature count, and thread and fit counts. Tool changes are dropped (constant in FabriCAD).
-3. Combine them with the step formulas in `cost-model.md`, with rates taken from the shop profile.
-4. Rule baseline (built: `cost-model/estimate.py`) and learned model (pipeline built: `cost-model/model.py`, a UV-Net-style B-rep encoder with per-face type and direction heads, a same-feature head and Poisson count heads, trained so far only on the 30 preview parts). Planned: train on FabriCAD 1k-detailed, then pretrain the count heads on 10k–100k (clamps recovered from step times), then fine-tune on machinist-verified parts.
-5. Evaluate on parts with machinist-verified setups and prices. FabriCAD labels follow its generator's rules, so they don't count as ground truth.
+1. Removed volume is computed exactly from the B-rep.
+2. Features and clamps (setups) per process are predicted by the rule estimator (`cost-model/estimate.py`), or by the trained model (`cost-model/model.py`, trained on synthetic parts, [`synthetic-data.md`](synthetic-data.md)).
+3. They are priced with FabriCAD's step formulas, or as a shop quote (programming and setup per job; machining with the shop's own tools, loading, deburring and stock per piece), with rates from the shop profile.
+4. Evaluated on FabriCAD's preview parts. **Plan:** check against real shop quotes and machinist-verified setups; FabriCAD's labels follow its generator's rules, so they aren't ground truth.
 
 ## Prior work and positioning
 
@@ -168,11 +178,11 @@ Gap claims are from desk research and unverified against current product documen
 
 ## Evaluation (prototype level)
 
-No formal benchmark for v1. Success means the demo set works end to end and the proposals are ones a machinist and a designer would accept.
+No formal benchmark. Success means the demo set works end to end and the proposals are ones a machinist and a designer would accept.
 
-- **Demo set:** 5–10 hand-built CadQuery parts with known defects (sharp pocket corner, deep narrow hole, thin wall, undersized hole, over-tight tolerance). At least one where preferences and feedback conflict (e.g. "keep this wall thin for weight" vs. a chatter quirk), and at least one where a quirk changes the verdict.
-- **Per proposal:** do all checks pass after the change; are frozen features unchanged; would the machinist accept it; would the designer accept it, and if not, why.
-- **Baseline:** a simple rule-based fixer (e.g. grow corner radii to tool radius) on the same parts, to show what the LLM's reasoning adds.
+- **Demo set (built):** ten CadQuery parts with intentional defects ([`usability/test-parts/`](../usability/test-parts/README.md)) and two demo parts with importable intent labels ([`usability/demo/`](../usability/demo/README.md)). The validator's golden fixtures cover the rules ([`validator.md`](validator.md#testing)).
+- **Per proposal:** do all checks pass after the change; are frozen features unchanged; would the machinist accept it; would the designer accept it, and if not, why. Three rounds of usability tests with four AI personas did this on the running GUI ([`usability/`](../usability/README.md)); real users are still to come.
+- **Baseline (plan):** a simple rule-based fixer (e.g. grow corner radii to tool radius) on the same parts, to show what the LLM's reasoning adds.
 
 ## Risks
 
@@ -186,11 +196,12 @@ No formal benchmark for v1. Success means the demo set works end to end and the 
 | Confident but wrong suggestions erode trust | Every change cites a feedback item; verification before display |
 | Shop profile is incomplete | Start with one real shop and our machinist; let machinist notes cover gaps |
 
-## Next steps
+## Next steps (plan)
 
-1. Define the schemas: designer intent, shop profile, workflow feedback item, modification proposal.
-2. Write the shop profile for our shop with our machinist.
-3. Build 5–10 demo parts with known defects, including a preference-vs-feedback conflict. (`cadena-cadquery-conversion/test_parts.py` has 20 parts, 4 with labelled defects, as a starting point.)
-4. Implement geometry execution, feature extraction and the five v1 checks.
-5. Implement preference interpretation and the modification proposer with the verify loop.
-6. Build the review view (diff, before and after renders, reasoning, alternatives) and run the demo set with the machinist and a designer.
+1. Enforce design intent: compare every Locked and ± Tolerance label with rev A after each change, and block a fix that breaks one (usability R3-1). Send labels to the validator as critical features.
+2. Check the shop quote against real quotes, and confirm the CMU TechSpark profile's tools with the shop.
+3. Confirm the AI-persona usability findings with real designers and machinists, and measure the time saved against the designer–machinist loop.
+4. One geometry probe shared by the validator, cost model and GUI instead of three ([`conflicts.md`](conflicts.md) C-13).
+5. A server that stores parts and shop profiles, so designer and machinist can work on the same part at different times.
+6. Shop quirks and machinist notes as feedback items (step 4), and overrides written back to the profile (step 7).
+7. A CAD add-in, so designers check and fix parts in the tool they model in.

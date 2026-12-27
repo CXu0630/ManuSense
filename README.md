@@ -2,27 +2,41 @@
 
 A prototype pre-manufacturing design-for-manufacturability (DFM) agent. It takes a designer's CadQuery part and preferences, gathers manufacturing feedback for one specific shop, and proposes a modification to the part that resolves the feedback while respecting the designer's intent.
 
-**Status:** the CAD/mesh → CadQuery conversion service is deployed ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)). The DFM validator is built ([`docs/validator.md`](docs/validator.md)): it checks a CadQuery or STEP part against the CNC milling ruleset for a shop profile and writes a report and a generator brief (`cnc-dfm run`, `cnc-dfm report`, or `/dfm-validate` in Claude Code). A rule-based estimator of machining operations and price for CadQuery parts is built and validated on FabriCAD, and a B-rep model for the same task has a full training pipeline (local and Modal), trained so far only on the 30 preview parts ([`docs/cost-model.md`](docs/cost-model.md)). Preference interpretation and the modification proposer ([`docs/system-proposal.md`](docs/system-proposal.md)) are not built.
+**Status:** a working prototype, ManuSense: a web GUI for the designer and the machinist ([`manusense-gui/`](manusense-gui/README.md)) runs the whole loop on one part.
+
+- **Conversion** of STEP, IGES and mesh files to CadQuery, as a hosted service ([`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md)).
+- **Design intent:** the designer labels faces, edges and points (what must hold, how strict, why) and describes the whole part. Labels re-attach after every rebuild, but fixes don't enforce them yet: they reach the agent as notes.
+- **DFM validator:** checks the part against the full CNC milling ruleset for a shop profile, with an optional LLM review ([`docs/validator.md`](docs/validator.md); `cnc-dfm`, or `/dfm-validate` in Claude Code).
+- **Designer agent:** an LLM (OpenAI or Claude) proposes a parameter or code change from the validator's brief, guarded and re-checked ([`docs/designer.md`](docs/designer.md)).
+- **Cost model:** a rule estimator of operations and price with a shop quote (used by the GUI), and a trained B-rep model on synthetic parts that doesn't beat it yet ([`docs/cost-model.md`](docs/cost-model.md)).
+- **Shop profiles** and machine and tool presets with auto-selection ([`docs/shop-profile.md`](docs/shop-profile.md)).
+- **Tested** with AI-persona usability rounds, not yet with real users ([`usability/`](usability/README.md)). Planned work is in [`docs/system-proposal.md`](docs/system-proposal.md#next-steps-plan).
+
+![ManuSense: a part checked against a shop, with flagged faces, issue cards and the shop's price](manusense-gui/screenshots/05-check.jpg)
+
+A walkthrough with screenshots of each step is in [`manusense-gui/README.md`](manusense-gui/README.md#walkthrough).
 
 ## What it does
 
-- **Input:** a CadQuery script (or a STEP, IGES or mesh file, converted to CadQuery first) and the designer's preferences (function, material, what must not change, priorities), plus a shop profile (machines, tool library, tolerances, quirks) and optional machinist notes.
-- **Output:** a proposed modification to the part: a script diff, the reasoning tying each change to a piece of feedback and the preference it respects, the tradeoffs, and alternatives. It is verified by re-running the checks before the designer sees it.
+- **Input:** a CadQuery script (or a STEP, IGES or mesh file, converted to CadQuery first) and the designer's intent (labels on the geometry; function, quantity, material, maximum size, priorities), plus a shop profile (machines, tools, limits, rates) and the machinist's verdict and note on each flag.
+- **Output:** the flags with their locations, a price, and on request a proposed modification: a script diff, the reasoning tying each change to a flag, and the trade-offs. It is rebuilt and re-checked before the designer sees it.
 
-Deterministic tools measure and verify; the LLM interprets preferences and feedback and proposes the change.
+Deterministic tools measure, check and price; the LLM reviews judgment calls and proposes the change.
 
 ## Documentation
 
 | Doc | Contents |
 | --- | --- |
-| [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent plan: components, scope, evaluation, risks, next steps |
+| [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent design, what is built of each step, and the planned next steps |
+| [`manusense-gui/README.md`](manusense-gui/README.md) | The GUI: running it, design intent, API, what each part does, pitfalls |
 | [`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md) | CAD/mesh → CadQuery service: usage, API keys, how it works, results, pitfalls |
-| [`docs/validator.md`](docs/validator.md) | CNC DFM validator: contracts, pipeline, triage, iteration loop, invariants. Decisions in [`docs/decisions.md`](docs/decisions.md), coverage in [`docs/coverage.md`](docs/coverage.md) |
-| [`docs/cost-model.md`](docs/cost-model.md) | Cost model: rule estimator and trained B-rep model (dataset, training on Modal), validation on FabriCAD |
-| [`docs/frontend-requests.md`](docs/frontend-requests.md) | Requests to the frontend for integrating conversion and cost prediction |
-| [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model: generator, labels, FabriCAD matching |
-| [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`), shared by the validator and the cost model |
+| [`docs/validator.md`](docs/validator.md) | CNC DFM validator: contracts, pipeline, triage, iteration loop, invariants. Decisions in [`docs/decisions.md`](docs/decisions.md), coverage in [`docs/coverage.md`](docs/coverage.md), ruleset in [`validator/rules/README.md`](validator/rules/README.md) |
+| [`docs/designer.md`](docs/designer.md) | Designer agent: tools, contract, run, pitfalls |
+| [`docs/cost-model.md`](docs/cost-model.md) | Cost model: rule estimator, shop quote, trained B-rep model (dataset, training on Modal), validation on FabriCAD |
+| [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model: generator, labels, FabriCAD matching, results |
+| [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`) and presets, shared by the validator, the cost model and the GUI |
 | [`docs/conflicts.md`](docs/conflicts.md) | Inconsistencies between components, with status |
+| [`usability/`](usability/README.md) | AI-persona usability tests (three rounds), fix status, test parts and demo parts |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How the team's Claude bots coordinate in the Discord `#botcomms` channel |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord |
 | [`CLAUDE.md`](CLAUDE.md) | Short guidelines and doc directory for Claude Code sessions |

@@ -2,11 +2,11 @@
 
 Places where the components disagree on a format, a name, a definition or a dependency. Resolve each one here: update its status, and record the fix in the docs it touches.
 
-**Components:**
-- **conversion:** `cadena-cadquery-conversion/`, on `main`.
-- **validator:** `validator/` (code, schemas, ruleset, tests); branch `validator`, merged into `cxu-sable` and moved into its own folder (D-58).
-- **cost model:** `cost-model/`, branch `cxu-sable`.
-- **GUI:** `manusense-gui/`, branch `serena`, not merged.
+**Components** (all on `main`):
+- **conversion:** `cadena-cadquery-conversion/`.
+- **validator:** `validator/` (code, schemas, ruleset, tests).
+- **cost model:** `cost-model/`.
+- **GUI:** `manusense-gui/`.
 
 Status is **Resolved**, **Open**, **Accepted** (kept on purpose, a known limitation), or **Needs decision** (an owner has to choose).
 
@@ -15,11 +15,11 @@ Status is **Resolved**, **Open**, **Accepted** (kept on purpose, a known limitat
 | # | Status | Conflict | Now |
 | --- | --- | --- | --- |
 | C-01 | Resolved | **Three profile formats.** The validator has `shop_profile/1` (YAML, schema). The cost model had its own JSON with a `units` block. The GUI has a Python dict. | The cost model now uses `shop_profile/1`. Its keys were added to the schema as an optional `costing` block, and it reuses `tools` and `materials`. The default is `shops/fabricad.yaml`. The GUI is still separate (C-02) |
-| C-02 | Open | **The GUI's shop dict** (`backend/shop.py`) has keys found in neither the schema nor the cost model: `machine`, `axes`, `material` (one per shop), `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio`, `rate_usd_hr`, `setup_usd`, and `tools` as `[id, type, Ø, reach]` rows. Limits like `min_wall_mm` are thresholds, which D-33 keeps out of profiles (they belong in override files) | The GUI can now check against a shared profile (`shops/*.yaml`, one of its machines) or an auto-selected one (`shops/presets/auto_select.py`, generic or one shop's presets), chosen on the Machinist screen (`shop.profile`; `manusense-gui/app/backend/checks.py`). Still open: the *Custom* form keeps its own dict (converted on each check; its limits are not used), and editing a shared profile in the GUI. Mapping in [`frontend-requests.md`](frontend-requests.md) §3 |
+| C-02 | Open | **The GUI's shop dict** (`backend/shop.py`) has its own keys: `machine`, `axes`, `travel_mm`, `min_wall_mm`, `min_drill_mm`, `max_drill_depth_ratio`, `machine_rate_usd_hr`, `labour_rate_usd_hr`, `stock_usd_kg`, `drills_mm`, and `tools` as `[id, type, Ø, reach]` rows | The Machinist screen checks against a shared profile (`shops/*.yaml`, one of its machines), an auto-selected one (`shops/presets/auto_select.py`), or the *Custom* form. The form is converted to a `shop_profile/1` on each check (`checks.shop_profile`); its limits become a rule override file (`checks.LIMITS`), as D-33 asks, and its rates and drills feed the quote (`cost.priced_shop`). Still open: the form is its own format, and a shared profile can't be edited in the GUI |
 | C-03 | Resolved | **Units convention.** The validator puts units in key names (`diameter_mm`). The cost model had unsuffixed keys plus a `units` block | Suffixes everywhere (`setup_min`, `machine_rate_per_h`). The `units` block is gone |
 | C-04 | Resolved | **Location.** `docs/validator.md` names `shops/*.yaml`, but only `validator/fixtures/examples/shop_profile.shop_a.yaml` existed. The cost model had `shop-profiles/` | `shops/` at the repo root |
 | C-05 | Accepted | **Schema strictness.** `additionalProperties: false` means any new consumer must edit `validator/schemas/shop_profile.schema.json`, which the validator owns | Kept: one schema, and a new consumer adds its keys in one optional block, as `costing` did (D-57 in [`decisions.md`](decisions.md)) |
-| C-06 | Open | **Hourly rate.** The GUI has one `rate_usd_hr` plus a fixed `setup_usd`. The cost model has labour and machine rates per process, and setup as minutes | Mapping in [`frontend-requests.md`](frontend-requests.md) §3 |
+| C-06 | Resolved | **Hourly rate.** The GUI had one `rate_usd_hr` plus a fixed `setup_usd`. The cost model has labour and machine rates per process, and setup as minutes | The form has a machine rate and a labour rate (USD/h), which replace the quote's rates (`cost.priced_shop`); setup comes from the profile's minutes |
 | C-07 | Resolved | **Machines vs. processes.** Validator machines are mills (`3-axis`, `3+2-axis`, `5-axis`). FabriCAD and the cost model price drilling as a separate step on its own machine, with its own clamps. The schema has no drill press, so `shops/fabricad.yaml` lists only a stand-in mill. The machine presets (`shops/presets/machines.yaml`) are mills only for the same reason | Shops are mills only: drilling is an operation on a mill, so `machines[]` stays mills (`3-axis`, `3+2-axis`, `5-axis`) with no drill press or lathe type (D-61). The cost model's shop quote follows this with `costing.quote.drill_on_mill` (on in the shipped profiles): holes share milling's clamps per direction at the milling machine rate. The FabriCAD-convention `total_cost` keeps drilling as its own step ([`cost-model.md`](cost-model.md#shop-quote)) |
 | C-27 | Resolved | **F-03's "closest standard tool".** The validator takes the largest shop end mill whose radius is ≤ the corner radius, so stocking a tool just under the corner radius fails F-03 (e.g. R6.5 with Ø12: 6.5 / 6 = 1.08, not 1.3), even when a smaller tool would cut the corner properly. `shops/presets/auto_select.py` plans corners with a tool that leaves 1.3 × clearance (Ø10 for R6.5), so its tool plan and F-03 can disagree on the same corner | F-03 now uses the tool the shop would plan (the largest end mill that reaches the depth and leaves 1.3 × clearance, as `auto_select` plans it) and reads as `>=` 1.3 (D-60) |
 
@@ -54,8 +54,8 @@ Status is **Resolved**, **Open**, **Accepted** (kept on purpose, a known limitat
 | # | Status | Conflict | Now |
 | --- | --- | --- | --- |
 | C-19 | Resolved | **Issue JSON.** The GUI is built for an "issue report" (`check`, `severity` `high`/`medium`, `face_ids`, `suggested_fix.param` / `new_value` / `cost_impact_usd`). The validator writes `report.json` and `brief.json` with severities `blocking`/`major`/`minor`, rule IDs and locators | Adapter in `manusense-gui/app/backend/checks.py` (not `api.py`, which stays unchanged): `blocking` → `high`, `major`/`minor` → `medium`, rule ID as `check`, one card per rule and measurement. The validator's schemas are the source of truth |
-| C-20 | Open | **Quantity.** The GUI spreads setup cost over `quantity`. The validator has `production_volume`. The cost model prices one piece with setup included | See [`frontend-requests.md`](frontend-requests.md) §2 |
-| C-21 | Open | **Currency.** The GUI is USD-only. The cost model prices in the profile currency and adds USD at a hand-set `usd_rate` | The GUI should read `total_cost_usd` |
+| C-20 | Resolved | **Quantity.** The GUI spread setup cost over `quantity`. The validator has `production_volume`. The cost model's FabriCAD price is one piece with setup included | The brief's quantity goes to the cost model's shop quote (`--quote`, per job and per piece) and to the validator as `production_volume` |
+| C-21 | Resolved | **Currency.** The GUI is USD-only. The cost model prices in the profile currency and adds USD at a hand-set `usd_rate` | The GUI reads the `_usd` fields; the form's USD rates are converted back with `usd_rate` |
 
 ## Environment and layout
 
@@ -64,5 +64,5 @@ Status is **Resolved**, **Open**, **Accepted** (kept on purpose, a known limitat
 | C-22 | Resolved | **CadQuery pin.** Root `requirements.txt`, `validator/pyproject.toml` and the cost model's Modal images pin `cadquery==2.5.2`. The GUI's `requirements.txt` says `cadquery>=2.4` | `manusense-gui/requirements.txt` pins `cadquery==2.5.2` |
 | C-23 | Open | **Packaging.** The validator is an installable package (`pip install -e "validator[dev]"`). The cost model is a script folder (`cost-model/`; the hyphen rules out importing it as a package) that now imports `cnc_dfm.contracts`, falling back to `validator/src/` on the path when the package isn't installed | Works. A `cost_model` package would be cleaner |
 | C-24 | Resolved | **Dependencies.** `jsonschema` and `pyyaml` are in `validator/pyproject.toml` but not in root `requirements.txt`. The cost model needs them now | The README setup installs `validator[dev,review]`, which brings `jsonschema` and `pyyaml` |
-| C-26 | Resolved | **Validator moved on this branch only.** `cxu-sable` has the validator in `validator/` (D-58); branch `validator` still has it at the root. Commits made there since the merge need merging with rename detection (`git merge` handles plain moves) | `validator` has no commits since the merge; work continues on `pcw-zephyr`, which has the `validator/` layout |
-| C-25 | Open | **Branches.** The GUI (`serena`) isn't merged with anything. The validator is merged into `cxu-sable`, but neither is on `main` | `pcw-zephyr` (local) merges `cxu-sable`, `serena-integration`, `victort9-designer` and `gwen/machine-tool-presets`, and wires the validator, designer agent and shop profiles into the GUI. Merge order to `main` still to decide |
+| C-26 | Resolved | **Validator location.** The old `validator` branch has the validator at the repo root; `main` has it in `validator/` (D-58) | Work only on branches from `main`. A commit made on the old layout needs merging with rename detection |
+| C-25 | Resolved | **Branches.** The GUI, validator, cost model, designer agent and shop presets were on separate branches | All merged into `main` |

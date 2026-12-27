@@ -10,7 +10,58 @@ web/        React app (Vite + React + react-three-fiber)    ← the UI
 app/api.py  FastAPI: build, analyze, fix, fix_all, taxonomy  ← the only thing the UI talks to
 app/backend/  geometry, topology (picking + re-matching), intent rules, analyzer (`stub.py`), checks (team validator, `checks.py`), whole-part checks (`sanity.py`), cost (team cost model, shop quote), file conversion (`convert.py`), shop, samples
 app/app.py  old Gradio prototype (kept as a fallback, see below)
+screenshots/  the walkthrough's screenshots; take.py retakes them
 ```
+
+## Walkthrough
+
+Screenshots of the demo motor mount (`usability/demo/`, rev A with three common mistakes) and the three-setup bracket, retaken with `python screenshots/take.py` (no paid calls, so the AI steps are described, not shown).
+
+**Start.** Pick a role; the top bar switches between Designer and Machinist at any time, on the same part.
+
+![Start screen: designer or machinist](screenshots/01-start.jpg)
+
+**1. Part & intent.** Paste CadQuery code, open a file or pick a sample, and click the model to select faces, edges or points. Each label says what must hold, how strict it is (Locked, ± Tolerance, Prefer, Free) and why. *Measurable* options are ones the checker could measure after a change; *note only* ones are text for the machinist and the agent. Here the motor pocket's floor is selected, with its Locked label shown above the form.
+
+![Step 1: code, clickable model, design-intent labels](screenshots/03-intent.jpg)
+
+The **Whole part** tab holds the brief: purpose, mating parts, quantity, material, maximum size and ranked priorities.
+
+![Step 1, Whole part: the part brief](screenshots/04-brief.jpg)
+
+**Import settings** brings a brief, labels and shop from an earlier revision or a colleague. Labels are matched by geometric fingerprint and listed with how they matched (exact, resized, moved, no match); moved ones are off by default.
+
+![Import settings: 15 labels, each matched to a face](screenshots/02-import-settings.jpg)
+
+**2. Check & fix.** *Check part* builds the code, runs the validator against the shop and prices the part. Flagged faces are coloured by severity. Above the cards, a plain verdict (here *Not ready: 2 must-fix, 2 recommended*); each card gives the reason, the rule (must or recommended), yours vs the shop's limit, where, and for ratio rules the target in mm ("To pass this rule: …"). The metric strip shows the quote per piece at the brief's quantity, open issues, clamps and the AI cost so far. The line at the top says the cards are automatic checks: the AI buttons appear once the validator agent has reviewed this version.
+
+![Step 2: verdict, issue cards, flagged faces and price](screenshots/05-check.jpg)
+
+**Price.** *Breakdown* opens the shop quote: programming and setup per job, machining, loading, deburring and material per piece, the tools assumed, and what the price leaves out.
+
+![The shop quote's breakdown](screenshots/06-price-breakdown.jpg)
+
+**AI review and fix** (needs an AI key under *API keys*). *Review with the validator agent* settles the judgment calls; then each card gets *Ask the agent to fix this*, plus *Fix all*. The designer agent edits the code; the status line gives its reasons, trade-offs and the run's tokens and cost, and the change comes with a diff and Undo. Screenshots from usability round 3 (before the later fixes): [reviewed](../usability/round3/maya/07_reviewed.jpg), [after a fix](../usability/round3/maya/08_after_fix.jpg), [diff and moved labels](../usability/round3/maya/09_diff_and_moved_labels.jpg).
+
+**Machinist.** The machinist sets what the part is checked against: the *Custom* form (machine, travel, limits, tools, drill sizes, rates), a shared profile from `shops/`, or *Auto-select*. They see the same part with the designer's labels, and every flag with its measurement and rule.
+
+![Machinist: shop profile, incoming part, flags to review](screenshots/07-machinist.jpg)
+
+Each flag gets a call (Confirm the flag, We can handle it, OK if they change…, Needs discussion) and a note:
+
+![A machinist's call and note on one flag](screenshots/08-machinist-verdict.jpg)
+
+The designer sees the call and the note on the same card:
+
+![The designer's card with the machinist's reply](screenshots/09-designer-sees-reply.jpg)
+
+**Before / after.** A new revision pasted over the code (answered "yes, a new revision") keeps the labels and rev A, so the panel compares price, open issues and clamps, and lists what was fixed. Rev B of the motor mount fixes all four issues and is $1.25 cheaper each.
+
+![Before/after: rev A vs rev B](screenshots/10-before-after.jpg)
+
+**Ghosted view.** Every model viewer has a *Ghosted* toggle that makes faces translucent and draws every edge, so flagged features inside the part show. The bracket is cut from the top, one end and one side, so it needs 3 clamps against the plate's 1; each clamp adds setup per job and loading per piece to the quote.
+
+![Ghosted view of the three-setup bracket](screenshots/11-ghosted.jpg)
 
 ## Run it
 
@@ -90,7 +141,7 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 - Claude: `input_tokens` = input + cache reads + cache writes, `cached_input_tokens` = cache reads, `reasoning_tokens` = `null` (thinking is billed inside output and not reported apart).
 - Prices are in `app/backend/llm_pricing.py`, each with its source URL and the date checked. A model not in the table gets `cost_usd: null` and `price_note: "price not in table"` (today: `claude-opus-5-5`). Add a price only from the provider's page.
 - Every generation that made API calls, including failed ones (502), appends a row to `runs/llm_usage.csv` (git-ignored): timestamp, endpoint, part, request id, issue card ids, outcome, then the usage fields.
-- The UI shows the last generation under the status line (it stays until the next generation, also when the fix clears every card) and in the *AI cost* metric (price, then tokens in and out), and the cost, runs and tokens since the page loaded in the top bar. Hover any of them for the full breakdown. Failed generations count only in the CSV. To plug in the real pipeline (Victor's generator, Perrin's validator, Chloe's converter), replace the calls inside `backend/`. The UI and the endpoints stay the same.
+- The UI shows the last generation under the status line (it stays until the next generation, also when the fix clears every card) and in the *AI cost* metric (price, then tokens in and out), and the cost, runs and tokens since the page loaded in the top bar. Hover any of them for the full breakdown. Failed generations count only in the CSV.
 
 ## Working vs placeholder
 
@@ -98,7 +149,7 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 | --- | --- |
 | Role screen, designer two-step flow, machinist view, notes and verdicts | Working |
 | Face / edge / point picking, labels, part brief, labels shown to the machinist | Working |
-| Locked labels block conflicting fixes; label re-matching after rebuild | Re-matching working. Blocking applies only to stub fixes, and the validator suggests none, so no fix is blocked now. Labels aren't sent to the validator as critical features yet |
+| Label re-matching after rebuild; lock enforcement | Re-matching working. Locked labels don't block fixes yet (see Design intent), and they aren't sent to the validator as critical features |
 | Manufacturability checks | **Validator** (`../validator`, `backend/checks.py`): the full CNC milling ruleset, deterministic steps on every analyze; the validator agent's LLM review (on the user's key) runs from "Review with the validator agent". A review is kept per version of the part (code, shop, material, quantity; `checks.reviewed`): later checks of that version show the reviewed cards (in server memory: a restart clears them). A line above the cards says which: "Automatic checks only" or "Reviewed by the validator agent at HH:MM"; a reviewed version offers "Review again". Identical findings are merged into one card ("4 places"), and findings on the same faces into the most severe one, listed under "Same feature, also" (`related`). Each card has the rule id with must/recommended, where the feature is, and for ratio rules "To pass this rule:" with the target in mm, raised to the strictest limit of the same size among the feature's findings; corner cards give one radius that clears every corner limit and the shop's smallest cutter ("hole depth ≤ 20 mm, or hole diameter ≥ 3 mm"), worked out from the limit and the measurements (not a recommendation, and not from an agent). Above the cards, a verdict: "Not ready for the shop: N must-fix" (HIGH) or "Makeable: N recommendations". Items the validator can't settle: a measured fail it isn't sure of (low-confidence geometry, or a limit with no published source) becomes a MEDIUM card tagged *unconfirmed*, which the agent doesn't take; the rest are in `person_items` in plain words, grouped as *judge* (design intent, by eye; collapsed under the model) or *shop* (catalogs missing from the shop profile; on the Machinist screen). `user_items` keeps the validator's own summaries. The request tells the validator the blank is stock and the production volume is the brief's quantity. Before/After warns when holes or pockets were removed since rev A (`feature_counts`) and lists the cards fixed since rev A. Build errors give the script's line number. The Machinist screen's **Shop profile** picks what the part is checked against (`shop.profile`): *Custom* (the form's machine, axes and tools, converted to a profile; its limits become rule overrides, see Machinist limits), a shared profile `../shops/<id>.yaml` with one of its machines (its machines, end mills, drills and overrides shown read-only), or *Auto-select* (`../shops/presets/auto_select.py` picks a machine and tool set per part from generic or one shop's presets; the pick and any feature no preset tool cuts are in the notice). Custom is the default |
 | What the shop's tools can't do | `sanity.tool_cards`, from the quote's tooling problems (`docs/cost-model.md`), all HIGH and before the rule cards: no end mill reaches the depth (TOOL-01), an opening narrower than the smallest end mill (TOOL-02), a hole no tool makes (TOOL-03), inside corners tighter than the smallest cutter (TOOL-04). So "Makeable" never sits above a quote that says no tool can do it |
 | Whole-part checks | `backend/sanity.py`, before the validator's cards, all HIGH; when the part isn't one valid solid in mm (PART-01, -02, -03) only these show and nothing is priced: more or fewer than one solid (PART-01), an invalid or non-manifold solid (PART-02), under 2 mm across, i.e. drawn in metres or inches (PART-03), bigger than the machine's travel in any orientation (PART-04: the Custom form's travel, or the profile machine's `envelope_mm`), bigger than the brief's max size (PART-05). The agent isn't asked to fix these |
@@ -107,7 +158,7 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 | Price | **Cost model** shop quote (`../cost-model`, rule estimator, `docs/shop-profile.md` "Shop quote") at the brief's quantity, all five materials: programming and setup per job, machining, loading, deburring and stock per piece, plus what it leaves out and anything it couldn't price (undercuts, turned parts). Process times from `../shops/fabricad.yaml`; the Machinist screen's machine rate, labour rate and stock $/kg replace its placeholder rates, whichever profile checks the part. The tooling is the checking shop's: the Custom form's tool table (Ø and reach) and **Drill sizes**, or the chosen profile's tools; the breakdown lists them (roughing, corners, drills, opening out), and what they can't do goes under "Not in this price" (no tool reaches, a hole no tool makes). The Custom form's drill sizes also go to the validator as `tools.drills_mm` (H-01). A chosen profile's own `costing` isn't used. No lead time is shown: nothing predicts it |
 | Machinist limits | The Custom form's min wall, min drill and max drill depth become a rule override file (`checks.LIMITS`: W-01.1/.2 and H-06.1/.2, H-04, H-03.1). Empty = the ruleset's value, shown in grey |
 | Export | "Download this check": a Markdown report for a supplier (plain verdict, review status, price with the tools assumed, issues with ISS id, rule, must/recommended, location and targets, the shop's calls and notes, labels in words with their positions and the import note, AI changes with the diff, the can't-judge and shop-missing lists, code) or all of it as JSON. Opening a check file asks before replacing the receiver's shop; the Machinist screen can open one too |
-| Point labels, envelope, priorities | Captured and passed along; not enforced by the stub |
+| Point labels, priorities | Captured and passed along as notes. The brief's max size is checked (PART-05) |
 | Multi-user | One browser session; designer and machinist switch roles. Work is kept in that browser; the JSON export is the hand-off between computers |
 | Machinist verdicts | Confirm, We can handle it (accepted: the card turns green), OK if they change… (stays open; the note says what), Needs discussion. Per card, with or without a note |
 
@@ -120,5 +171,5 @@ Each generation (`/api/fix`, `/api/fix_all`, `/api/review`) returns a `usage` bl
 
 - **CadQuery 2.5.2 segfaults on import if the `vtk` package is also installed.** The macOS `cadquery-ocp` 7.7.2 wheel ships its own VTK in `vtkmodules/`; a separate `vtk` (e.g. 9.6.2, left over from a CadQuery 2.8 venv) overwrites it. Fix: `pip uninstall vtk cadquery-ocp-proxy && pip install --force-reinstall --no-deps cadquery-ocp==7.7.2`.
 - **A converted file is not the original.** CADENA reconstructs the shape; small holes are the usual loss. Over ~1 mm deviation the notice says so; the checks and price are for the reconstruction.
-- **Fix savings from the rule cost model are not DFM effort.** It prices clamps, features and removed volume with the largest tool that fits, so a tighter corner or a thinner wall costs about the same. A fix changes the price by dollars only when it changes the feature or clamp count (e.g. removing the motor plate's side hole drops a drilling clamp: −$1.86).
+- **The quote prices some DFM effort, not all.** Corners tighter than the roughing tool get a finishing pass, so a corner-radius fix lowers the price (demo plate, 25 pieces, default form: R0.5 → R4 is $25.64 → $22.67 each). A thinner wall or a tighter tolerance costs about the same. The designer agent's `estimate_cost` uses the FabriCAD-convention price, not the quote.
 - **CadQuery's `Shape.BoundingBox()` uses the shape's mesh once it has one.** Pricing meshes the part, so the bounding box then came out 0.018 mm larger, and a second `predict()` on the same shape priced the 72 mm³ slab as an extra −Z feature and clamp (+$2.24 on the sensor bracket). The cost model now computes exact bounding boxes (`cost-model` @ 2cb6111); `backend/cost.py` still passes `part.shape.copy()` so pricing never touches the cached part.

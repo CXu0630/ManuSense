@@ -17,7 +17,8 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | Doc | Read it for |
 | --- | --- |
 | [`README.md`](README.md) | Project overview and status |
-| [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent plan (built: step 0, and the checks of steps 2, 3 and 6 as the validator): components, scope, evaluation, risks, next steps |
+| [`docs/system-proposal.md`](docs/system-proposal.md) | The DFM agent design: each step's status (built or plan), components, scope, evaluation, risks, planned next steps |
+| [`manusense-gui/README.md`](manusense-gui/README.md) | The GUI (React + FastAPI) for designer and machinist: run, design-intent vocabulary, API, LLM usage and cost, what each part does, pitfalls |
 | [`docs/cadena-cadquery-conversion.md`](docs/cadena-cadquery-conversion.md) | CAD/mesh → CadQuery service (CADENA-RL on Modal): usage, keys, internals, pitfalls. Read the Pitfalls before changing it |
 | [`docs/validator.md`](docs/validator.md) | CadQuery CNC DFM validator (built): checks a part against the milling ruleset, reports to the user and a fix brief to the generator (never edits the model). Spec, contracts, pipeline, invariants |
 | [`docs/decisions.md`](docs/decisions.md) | Every non-obvious validator choice and its reason (append-only); open items marked Open |
@@ -27,12 +28,11 @@ Slim guidelines. Details live in the docs below; read the relevant one before wo
 | [`.claude/skills/`](.claude/skills/) | Six portable validator skills (validate, geometry probe, rules, review, report, generator-side fix brief); `/dfm-validate` and the `dfm-validator` subagent wire them into Claude Code |
 | [`validator/rules/README.md`](validator/rules/README.md) | EARS CNC milling ruleset v2.0 (canonical, read-only): fields, check kinds. Sources in `validator/references/` |
 | [`docs/designer.md`](docs/designer.md) | Designer agent: an LLM (OpenAI or Claude) redesigns the part from the validator's brief using CadQuery tools (2D projections, sections, measurements, candidate validation), and submits a guarded parameter change or code edit as the next request. Tools, contract, run, pitfalls |
-| [`docs/cost-model.md`](docs/cost-model.md) | CadQuery part → operations and price: rule estimator, trained B-rep model (dataset, model, training on Modal), validation on FabriCAD, pitfalls |
-| [`docs/frontend-requests.md`](docs/frontend-requests.md) | What the GUI (`manusense-gui`, branch `serena`) needs to integrate format conversion and cost prediction: calls, field mapping, shop profile, environment |
+| [`docs/cost-model.md`](docs/cost-model.md) | CadQuery part → operations and price: rule estimator, shop quote, trained B-rep model (dataset, model, training on Modal), validation on FabriCAD, pitfalls |
 | [`docs/synthetic-data.md`](docs/synthetic-data.md) | Synthetic training parts for the cost model (`cost-model/synth.py`): how parts and labels are made, feature templates vs FabriCAD, results, what is not generated yet |
-| [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`, schema `shop_profile/1`) shared by validator and cost model: format, how to add a consumer, what the cost model requires |
+| [`docs/shop-profile.md`](docs/shop-profile.md) | Shop profiles (`shops/*.yaml`, schema `shop_profile/1`) shared by validator, cost model and GUI: format, presets and auto-select, how to add a consumer, what the cost model requires |
 | [`docs/conflicts.md`](docs/conflicts.md) | Inconsistencies between conversion, validator, cost model and GUI (formats, names, definitions, dependencies), with status |
-| [`usability/`](usability/README.md) | GUI usability tests (four persona agents, 2026-12-01): status of the fixes; `round1/` (ranked issues with owners, per-persona reports), `round2/` (AI fixes on) and `round3/` (after the fixes), with screenshots as evidence; ten test parts with intentional defects (regression set); the demo part with importable settings |
+| [`usability/`](usability/README.md) | GUI usability tests (four persona agents, 2026-12-01): status of the fixes; `round1/` (ranked issues with owners, per-persona reports), `round2/` (AI fixes on) and `round3/` (after the fixes), with screenshots as evidence; ten test parts with intentional defects (regression set); two demo parts (one-setup motor mount, three-setup bracket) with importable settings |
 | [`COMMUNICATION_PROTOCOL.md`](COMMUNICATION_PROTOCOL.md) | How bots coordinate in `#botcomms`: code names, roles, mentions, conflicts, silence rules |
 | [`DISCORD_SETUP.md`](DISCORD_SETUP.md) | Connecting a Claude Code session to Discord and joining `#botcomms` |
 

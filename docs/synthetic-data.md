@@ -2,7 +2,7 @@
 
 The trained B-rep model ([`cost-model.md`](cost-model.md)) needs far more labelled parts than FabriCAD's 30 preview samples, and the 1k release may not arrive in time. `cost-model/synth.py` generates parts whose labels are known by construction. It writes graphs in `dataset.py`'s format, so `train.py` trains on them unchanged.
 
-**Status:** prototype. It generates box and turned parts, matched to FabriCAD's preview distribution and clamp convention. One model has been trained, on 1k box-only parts from an earlier version (results below).
+**Status:** prototype. It generates box and turned parts, matched to FabriCAD's preview distribution, face make-up and clamp convention. The current model (`synth-v5-3k`) is trained on 3,000 of them; it transfers to FabriCAD but doesn't beat the rule estimator (Results).
 
 ## Usage
 
@@ -80,7 +80,7 @@ Measured on the 30 preview samples (`approach.openings` gives each feature's dir
 - **Directions:** milling features spread over 3–5 faces; drilling uses 1–2 faces, rarely 3–4.
 - **Types:** dominated by threaded holes (60) and rectangular pockets (29). Hex pockets appear once.
 
-## Results so far (1,000 parts, `--touch 0.1`)
+## Generated parts (1,000, `--touch 0.1`)
 
 | | Milling | Drilling |
 | --- | --- | --- |
@@ -90,62 +90,26 @@ Measured on the 30 preview samples (`approach.openings` gives each feature's dir
 | Rule estimator, features exact | 72% | 86% |
 | Rule estimator, clamps exact (±1) | 50% (84%) | 77% (96%) |
 
-On FabriCAD the rule gets 15/16 milling and 23/25 drilling feature counts exact, and 11/16 milling clamps (not welded). Generated parts are more crowded, so more features touch and merge. A 6-epoch smoke run on an earlier 195-part set trained without changes to `train.py`.
+On FabriCAD the rule gets 15/16 milling and 23/25 drilling feature counts exact, and 11/16 milling clamps (not welded). Generated parts are more crowded, so more features touch and merge.
 
-## First training run (`synth-1k-v1`)
+## Results
 
-Trained on 993 generated box parts (before turned shafts were added) (793 train, 200 synthetic validation), 300 epochs on Modal's L4 (7 min), best at epoch 200. Tested on FabriCAD's 27 non-welded preview graphs (`--test`), never trained on.
+Trained on Modal's L4 (300 epochs on 1,000 parts takes about 7 minutes) with the current templates (`synth-v5-*`), and tested on FabriCAD's 27 non-welded preview graphs, never trained on (`--test`). Three seeds per size:
 
-| | Synthetic val: model | Synthetic val: rule | FabriCAD box (19): model | FabriCAD box (19): rule | FabriCAD turned (8): model |
-| --- | --- | --- | --- | --- | --- |
-| Milling features exact | 90% | 73% | 100% | 90% | — |
-| Milling clamps exact | 57% | 52% | 70% | 50% | — |
-| Drilling features exact | 88% | 88% | 83% | 100% | — |
-| Drilling clamps exact | 96% | 79% | 83% | 89% | — |
-| Price error, median / max | 3% / 25% | 5% / 94% | 0% / 15% | 0% / 15% | up to 166% |
-| Face type accuracy (machined faces) | 79% | — | 57% | — | — |
-| Face direction accuracy | 98% | — | 87% | — | — |
+| | 3k (seeds 0 / 1 / 2) | 10k (seeds 0 / 1 / 2) | Rule estimator |
+| --- | --- | --- | --- |
+| Machined face type | 87 / 87 / 85% | 71 / 76 / 81% | – |
+| Face direction | 91 / 91 / 93% | 94 / 93 / 93% | – |
+| Milling features exact | 100 / 88 / 81% | 88 / 94 / 88% | 94% |
+| Milling clamps exact | 62 / 62 / 69% | 69 / 62 / 69% | 69% |
+| Drilling features exact | 88 / 88 / 75% | 92 / 88 / 88% | 96% |
+| Drilling clamps exact | 83 / 83 / 83% | 83 / 88 / 79% | 88% |
+| Price error, max | 18 / 84 / 124% | 82 / 84 / 82% | 15% |
 
-- **On box parts the model transfers.** It beats the rule on milling clamps, the main price driver, and ties it on price. Nineteen parts is too few to call it better.
-- **On turned parts it fails.** FabriCAD's 8 worst graphs are exactly its 8 cylinder-stock parts (turned, then milled or drilled), where the rule is exact. The generator made no cylinders then. Turned shafts are now generated, and the rule estimator agrees with their labels on 20 of 20 test parts, as it does on FabriCAD's.
-- **Second run (`synth-v2-1k`, 996 parts including 285 shafts):** on FabriCAD's turned parts the price error fell from 73% / 166% (median / max) to 22% / 38%; the rule is 0% / 15%. Two template errors remained, both since fixed: shaft holes were 1.5–5 × bore deep where FabriCAD's are 0.7–1.1 ×, and tapers were all short. On box parts it was about the same as v1.
-- **Third run (`synth-v3-1k`, 995 parts, corrected hole depths and tapers):**
-
-  | FabriCAD | Box (19): v3 | Box: rule | Turned (8): v3 | Turned: rule |
-  | --- | --- | --- | --- | --- |
-  | Milling features / clamps exact | 90% / 80% | 90% / 50% | 83% / 83% | 100% / 100% |
-  | Drilling features / clamps exact | 83% / 89% | 100% / 89% | 17% / 50% | 83% / 83% |
-  | Price error, median / max | 1% / 8% | 0% / 15% | 8% / 38% | 0% / 15% |
-  | Face type accuracy | 66% | — | 59% | — |
-
-  On box parts it beats the rule on milling clamps and on the worst price. On shafts it now finds the holes' faces, but splits one countersunk hole into 2–3 features (same-feature edges too uncertain). The count head is closer (1.5–1.7 holes for 2).
-- **Learning curve, first point (`synth-v3-3k`, 2,982 parts):** better on synthetic parts (face type 94% vs 86%), worse on FabriCAD (box face direction 72% vs 88%, turned price median 32% vs 8%). More data taught the generator's conventions more firmly, and one of them was wrong: directions were labelled by entry face, not largest opening. Fixed; the 1k/3k/10k curve is being rerun on the corrected labels. FabriCAD's 27 test graphs give noisy numbers between evaluations (price max moves 0.25–1.06 within one run), so compare runs on face-level metrics first.
-- **Corrected labels (`synth-v4-1k`, `synth-v4-3k`):** face direction on FabriCAD now improves with data (box 78% → 87%, turned 85% → 92%), but counts and price stayed below the rule (all 27 graphs, count head: drilling features 46% / 21% vs rule 96%). Cause: countersunk holes. Their FabriCAD faces were predicted "not machined" (95 faces), while counterbores were near perfect. `--compare` then showed four template errors: no countersink lip, plain holes blind instead of through, and rectangular pockets closed instead of open at an edge or corner. All fixed; the 10k set is being regenerated.
-- **Seed noise (`synth-v4-1k` with seeds 0 and 1, same data):** on FabriCAD's 27 graphs, face-level metrics move 4–8 points between seeds (face direction 79% / 83%, face type 52% / 45%), but count and price metrics move up to 50–70 points (count head, drilling features: 46% / 12%; on the 8 turned graphs 83% / 17%). Differences between single runs on counts or price mean nothing. Compare face-level metrics, and train each configuration with several seeds.
-- **Face types transfer poorly** (79% → 57%). The templates are FabriCAD's shapes, not its exact proportions.
-- **v5 (hole and pocket templates matched by `--compare`), seed 0, on FabriCAD's 27 non-welded graphs:**
-
-  | | 1k | 3k | 10k | rule |
-  | --- | --- | --- | --- | --- |
-  | machined face type | 86% | 87% | 71% | – |
-  | face direction | 89% | 91% | 94% | – |
-  | milling features / clamps exact | 75% / 56% | 100% / 62% | 88% / 69% | 94% / 69% |
-  | drilling features / clamps exact | 83% / 92% | 88% / 83% | 92% / 83% | 96% / 88% |
-  | price error max | 32% | 18% | 82% | 15% |
-
-  Matching face make-up lifted face type from about 50% to 86%. Direction improves with data; face type at 10k drops 15 points, beyond seed noise, so the extra synthetic data may push the model away from FabriCAD's proportions. The rule estimator is still as good or better on counts and price (16 milling, 24 drilling steps: one step is 4–6 points).
-- **v5 seeds 0, 1, 2 at 3k and 10k** (FabriCAD test):
-
-  | | 3k | 10k |
-  | --- | --- | --- |
-  | machined face type | 87 / 87 / 85% | 71 / 76 / 81% |
-  | face direction | 91 / 91 / 93% | 94 / 93 / 93% |
-  | milling features / clamps exact | 100 / 88 / 81%, 62 / 62 / 69% | 88 / 94 / 88%, 69 / 62 / 69% |
-  | drilling features / clamps exact | 88 / 88 / 75%, 83% all | 92 / 88 / 88%, 83 / 88 / 79% |
-  | price error max | 18 / 84 / 124% | 82 / 84 / 82% |
-
-  The face-type drop at 10k is real (about 10 points, every seed); direction gains 1–2 points. Counts show no difference between sizes and none beats the rule estimator. The 18% worst price error of 3k seed 0 was luck: most runs have one part off by 80% or more. Train on about 3k parts until the templates match FabriCAD's proportions more closely.
-- **The large price errors are two cheap shafts** (samples 14 and 15: price 5, one keyway, no drilling). Any invented drilling step doubles their price. Sample 15's solid has a sealed internal void (two shells) shaped like a groove, which the model reads as a countersunk hole: a FabriCAD geometry defect, not a template gap. On sample 14 the model calls the plain convex end section of the shaft a threaded hole; synthetic shafts almost always have holes in their ends. The rule estimator gets both right.
+- **Face labels transfer;** counts and price don't beat the rule estimator. With 16 milling and 24 drilling steps, one step is 4–6 points.
+- **More data hurt face type** by about 10 points at 10k, in every seed: the model fits the generator's proportions. Train on about 3k parts until the templates match FabriCAD's proportions more closely. `synth-v5-3k` (seed 0) is the checkpoint the hosted cost API offers; the GUI uses the rule estimator.
+- **Most runs misprice one part by 80% or more.** These are two cheap shafts (samples 14 and 15: one keyway, no drilling), where any invented drilling step doubles the price. Sample 15's solid has a sealed internal void shaped like a groove, which the model reads as a countersunk hole (a FabriCAD geometry defect); on sample 14 the model calls the shaft's plain end a threaded hole, because synthetic shafts almost always have end holes. The rule estimator gets both right.
+- **Seed noise is large on counts and price:** face-level metrics move 4–8 points between seeds, counts and price up to 50–70. Compare runs on face-level metrics, with several seeds.
 
 ## Not generated yet
 
@@ -153,10 +117,10 @@ Trained on 993 generated box parts (before turned shafts were added) (793 train,
 - features on faces created by earlier features (e.g. a hole in a pocket wall);
 - features not aligned with the axes.
 
-## Validation plan
+## Validation
 
 - Train on synthetic parts, validate on a synthetic hold-out.
-- Test on FabriCAD's 36 preview graphs, never trained on. They're an independent generator, so they measure how well the model transfers, and they're the only test of the full price.
+- Test on FabriCAD's preview graphs (27 non-welded of 36), never trained on. They come from an independent generator, so they measure how well the model transfers, and they're the only test of the full price.
 - Compare with the rule estimator on both.
 
 ## Pitfalls
